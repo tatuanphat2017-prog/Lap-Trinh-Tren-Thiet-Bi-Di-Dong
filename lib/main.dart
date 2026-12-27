@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'features/auth/login_screen.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -20,9 +21,7 @@ class MyApp extends StatelessWidget {
       title: 'Đi chợ hộ',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.green),
-      home: const Scaffold(
-        body: Center(child: Text('Đã kết nối Firebase!')),
-      ),
+      home: const LoginScreen(),
     );
   }
 }
