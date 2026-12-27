@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // Mỗi người chỉ xem và sửa hồ sơ của mình, không đổi được vai trò.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role in ['customer', 'shopper'];
+      allow update: if signedIn() && request.auth.uid == uid
+        && changedOnly(['name', 'phone']);
+    }
+
+    // Sản phẩm: ai đăng nhập cũng xem được, chỉ thêm sửa trên Firebase Console.
+    match /products/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /orders/{id} {
+      allow read: if signedIn() && (
+        resource.data.customerId == request.auth.uid
+        || resource.data.shopperId == request.auth.uid
+        || (resource.data.status == 'pending' && myRole() == 'shopper'));
+
+      // Khách tạo đơn của chính mình.
+      allow create: if signedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.shopperId == null;
+
+      allow update: if signedIn() && (
+        // Người đi chợ nhận đơn chưa có ai nhận.
+        (resource.data.status == 'pending'
+          && myRole() == 'shopper'
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.shopperId == request.auth.uid
+          && changedOnly(['status', 'shopperId']))
+        // Người đã nhận cập nhật tiến độ và tick món.
+        || (resource.data.shopperId == request.auth.uid
+          && resource.data.status in ['accepted', 'shopping', 'delivering']
+          && request.resource.data.status in ['accepted', 'shopping', 'delivering', 'done']
+          && changedOnly(['status', 'items']))
+        // Khách hủy đơn khi chưa ai nhận.
+        || (resource.data.customerId == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'cancelled'
+          && changedOnly(['status'])));
+    }
+  }
+}
