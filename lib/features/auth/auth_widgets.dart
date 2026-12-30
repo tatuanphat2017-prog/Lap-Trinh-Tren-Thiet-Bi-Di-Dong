@@ -29,6 +29,25 @@ class RolePicker extends StatelessWidget {
   }
 }
 
+class GenderPicker extends StatelessWidget {
+  const GenderPicker({super.key, required this.value, required this.onChanged});
+
+  final Gender value;
+  final ValueChanged<Gender> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<Gender>(
+      segments: const [
+        ButtonSegment(value: Gender.male, label: Text('Nam')),
+        ButtonSegment(value: Gender.female, label: Text('Nữ')),
+      ],
+      selected: {value},
+      onSelectionChanged: (set) => onChanged(set.first),
+    );
+  }
+}
+
 /// Nút bấm có vòng xoay trong lúc đang xử lý.
 class BusyButton extends StatelessWidget {
   const BusyButton({

@@ -20,7 +20,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role in ['customer', 'shopper'];
       allow update: if signedIn() && request.auth.uid == uid
-        && changedOnly(['name', 'phone']);
+        && changedOnly(['name', 'phone', 'gender', 'address']);
     }
 
     // Sản phẩm: ai đăng nhập cũng xem được, chỉ thêm sửa trên Firebase Console.

@@ -19,6 +19,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   UserRole _role = UserRole.customer;
+  Gender _gender = Gender.male;
   bool _busy = false;
 
   @override
@@ -38,6 +39,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
           name: _name.text.trim(),
           phone: _phone.text.trim(),
           role: _role,
+          gender: _gender,
         ),
       );
     } catch (e) {
@@ -68,6 +70,11 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
               validator: phoneField,
             ),
             const SizedBox(height: 16),
+            GenderPicker(
+              value: _gender,
+              onChanged: (g) => setState(() => _gender = g),
+            ),
+            const SizedBox(height: 12),
             RolePicker(
               value: _role,
               onChanged: (role) => setState(() => _role = role),
