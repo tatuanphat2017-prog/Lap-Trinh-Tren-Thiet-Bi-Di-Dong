@@ -27,7 +27,7 @@ Chạy lần đầu: `flutter pub get` rồi `flutter run`.
 |---|---|---|
 | `users` | name, phone, role (`customer` / `shopper`) | `lib/models/app_user.dart` |
 | `products` | name, category, price, unit, imageUrl | `lib/models/product.dart` |
-| `orders` | customerId, shopperId, items, address, total, status, createdAt | `lib/models/order.dart` |
+| `orders` | customerId, shopperId, items, address, phone, note, total, status, rating, review, createdAt | `lib/models/order.dart` |
 
 Trạng thái đơn: `pending` → `accepted` → `shopping` → `delivering` → `done` (hoặc `cancelled`).
 

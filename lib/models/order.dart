@@ -56,6 +56,10 @@ class GroceryOrder {
     required this.customerId,
     required this.items,
     required this.address,
+    this.phone = '',
+    this.note = '',
+    this.rating,
+    this.review = '',
     required this.total,
     required this.createdAt,
     this.shopperId,
@@ -69,6 +73,14 @@ class GroceryOrder {
   final String? shopperId;
   final List<OrderItem> items;
   final String address;
+  final String phone;
+
+  /// Lời dặn cho người đi chợ.
+  final String note;
+
+  /// 1 đến 5 sao, để trống khi khách chưa đánh giá.
+  final int? rating;
+  final String review;
   final int total;
   final OrderStatus status;
   final DateTime createdAt;
@@ -82,6 +94,10 @@ class GroceryOrder {
             .map((e) => OrderItem.fromMap(Map<String, dynamic>.from(e as Map)))
             .toList(),
         address: map['address'] as String? ?? '',
+        phone: map['phone'] as String? ?? '',
+        note: map['note'] as String? ?? '',
+        rating: (map['rating'] as num?)?.toInt(),
+        review: map['review'] as String? ?? '',
         total: (map['total'] as num? ?? 0).toInt(),
         status: OrderStatus.values.byName(map['status'] as String? ?? 'pending'),
         createdAt:
@@ -93,6 +109,10 @@ class GroceryOrder {
         'shopperId': shopperId,
         'items': items.map((e) => e.toMap()).toList(),
         'address': address,
+        'phone': phone,
+        'note': note,
+        'rating': rating,
+        'review': review,
         'total': total,
         'status': status.name,
         'createdAt': Timestamp.fromDate(createdAt),
