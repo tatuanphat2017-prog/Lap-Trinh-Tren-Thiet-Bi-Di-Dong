@@ -36,17 +36,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void initState() {
     super.initState();
-    _fillPhone();
+    _fillFromProfile();
   }
 
-  /// Điền sẵn số điện thoại từ hồ sơ.
-  Future<void> _fillPhone() async {
+  /// Điền sẵn số điện thoại và địa chỉ mặc định từ hồ sơ.
+  Future<void> _fillFromProfile() async {
     try {
       final uid = FirebaseAuth.instance.currentUser!.uid;
       final doc =
           await FirebaseFirestore.instance.collection('users').doc(uid).get();
-      if (mounted && _phone.text.isEmpty) {
+      if (!mounted) return;
+      // Không ghi đè những gì đã có hoặc khách đang gõ.
+      if (_phone.text.isEmpty) {
         _phone.text = doc.data()?['phone'] as String? ?? '';
+      }
+      if (_address.text.isEmpty) {
+        _address.text = doc.data()?['address'] as String? ?? '';
       }
     } catch (_) {
       // Không lấy được thì khách tự nhập.

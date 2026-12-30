@@ -25,7 +25,7 @@ Chạy lần đầu: `flutter pub get` rồi `flutter run`.
 
 | Collection | Trường | Model |
 |---|---|---|
-| `users` | name, phone, role (`customer` / `shopper`) | `lib/models/app_user.dart` |
+| `users` | name, phone, role (`customer` / `shopper`), gender (`male` / `female`), address | `lib/models/app_user.dart` |
 | `products` | name, category, price, unit, imageUrl | `lib/models/product.dart` |
 | `orders` | customerId, shopperId, items, address, phone, note, total, status, rating, review, createdAt | `lib/models/order.dart` |
 

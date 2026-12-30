@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../models/app_user.dart';
 import 'auth_service.dart';
-import 'auth_widgets.dart';
+import 'settings_screen.dart';
 
+/// Chỉ để xem thông tin. Muốn sửa thì bấm bánh răng.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.user});
 
@@ -14,65 +15,82 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.user.name);
-  late final _phone = TextEditingController(text: widget.user.phone);
-  bool _busy = false;
-
   @override
-  void dispose() {
-    _name.dispose();
-    _phone.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _refresh();
   }
 
-  Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    setState(() => _busy = true);
+  Future<void> _refresh() async {
     try {
-      await AuthService.updateProfile(
-        widget.user.id,
-        _name.text.trim(),
-        _phone.text.trim(),
-      );
-      if (mounted) showMessage(context, 'Đã lưu hồ sơ.');
-    } catch (e) {
-      if (mounted) showMessage(context, AuthService.messageFor(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      await AuthService.reload();
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Mất mạng thì dùng email đang có.
     }
   }
 
+  Widget _info(IconData icon, String label, String value) => ListTile(
+        leading: Icon(icon),
+        title: Text(value),
+        subtitle: Text(label),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final isShopper = widget.user.role == UserRole.shopper;
+    final user = widget.user;
+    final female = user.gender == Gender.female;
     return Scaffold(
-      appBar: AppBar(title: const Text('Hồ sơ')),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            Text('Vai trò: ${isShopper ? 'Người đi chợ' : 'Khách'}'),
-            TextFormField(
-              controller: _name,
-              decoration: const InputDecoration(labelText: 'Họ tên'),
-              validator: requiredField,
+      appBar: AppBar(
+        title: const Text('Hồ sơ'),
+        actions: [
+          IconButton(
+            tooltip: 'Cài đặt',
+            icon: const Icon(Icons.settings),
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => SettingsScreen(user: user)),
+              );
+              await _refresh();
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          CircleAvatar(
+            radius: 52,
+            backgroundColor:
+                female ? Colors.pink.shade100 : Colors.blue.shade100,
+            child: Icon(
+              female ? Icons.woman : Icons.man,
+              size: 72,
+              color: female ? Colors.pink.shade700 : Colors.blue.shade700,
             ),
-            TextFormField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Số điện thoại'),
-              validator: phoneField,
-            ),
-            const SizedBox(height: 24),
-            BusyButton(busy: _busy, label: 'Lưu', onPressed: _save),
-            TextButton(
-              onPressed: AuthService.signOut,
-              child: const Text('Đăng xuất'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            user.name,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 16),
+          _info(Icons.phone, 'Số điện thoại', user.phone),
+          _info(Icons.email, 'Email', AuthService.email),
+          _info(
+            Icons.home,
+            'Địa chỉ mặc định',
+            user.address.isEmpty ? 'Chưa có' : user.address,
+          ),
+          _info(Icons.wc, 'Giới tính', female ? 'Nữ' : 'Nam'),
+          _info(
+            Icons.badge,
+            'Vai trò',
+            user.role == UserRole.shopper ? 'Người đi chợ' : 'Khách',
+          ),
+        ],
       ),
     );
   }

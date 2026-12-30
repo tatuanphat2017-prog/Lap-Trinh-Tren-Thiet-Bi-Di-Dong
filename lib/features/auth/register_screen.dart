@@ -18,6 +18,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   UserRole _role = UserRole.customer;
+  Gender _gender = Gender.male;
   bool _busy = false;
 
   @override
@@ -39,6 +40,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         name: _name.text.trim(),
         phone: _phone.text.trim(),
         role: _role,
+        gender: _gender,
       );
       if (mounted) Navigator.popUntil(context, (route) => route.isFirst);
     } catch (e) {
@@ -83,6 +85,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     (v?.length ?? 0) < 6 ? 'Ít nhất 6 ký tự' : null,
               ),
               const SizedBox(height: 16),
+              GenderPicker(
+                value: _gender,
+                onChanged: (g) => setState(() => _gender = g),
+              ),
+              const SizedBox(height: 12),
               RolePicker(
                 value: _role,
                 onChanged: (role) => setState(() => _role = role),
