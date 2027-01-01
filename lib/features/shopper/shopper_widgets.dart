@@ -75,7 +75,7 @@ class ShopperOrderCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${order.items.length} món · ${money(order.total)}',
+                      '${order.items.length} món · ${money(order.payable)}',
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -100,7 +100,7 @@ class ShopperOrderCard extends StatelessWidget {
                   Text('${kmOf(order).toStringAsFixed(1)} km'),
                   const Spacer(),
                   Text(
-                    '+${money(shippingFee(kmOf(order)))}',
+                    '+${money(feeOf(order))}',
                     style: const TextStyle(
                       color: Colors.green,
                       fontWeight: FontWeight.bold,

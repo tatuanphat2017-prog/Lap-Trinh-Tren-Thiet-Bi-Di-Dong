@@ -95,6 +95,7 @@ class _PendingTab extends StatefulWidget {
 
 class _PendingTabState extends State<_PendingTab> {
   String? _accepting;
+  bool _showCancelled = false;
 
   Future<void> _accept(GroceryOrder order) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -118,37 +119,84 @@ class _PendingTabState extends State<_PendingTab> {
     }
   }
 
+  Widget _list(List<GroceryOrder> orders) {
+    if (orders.isEmpty) {
+      return EmptyView(
+        icon: Icons.inbox,
+        text: _showCancelled
+            ? 'Chưa có đơn nào bị hủy.'
+            : 'Chưa có đơn mới. Đơn sẽ tự hiện khi khách đặt.',
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: orders.length,
+      itemBuilder: (context, i) {
+        final order = orders[i];
+        // Đơn đã hủy chỉ xem lại, không nhận được.
+        if (order.status == OrderStatus.cancelled) {
+          return ShopperOrderCard(
+            order: order,
+            onTap: () => _open(context, order.id),
+          );
+        }
+        final loading = _accepting == order.id;
+        return ShopperOrderCard(
+          order: order,
+          trailing: const SizedBox.shrink(),
+          action: FilledButton.icon(
+            onPressed: _accepting == null ? () => _accept(order) : null,
+            icon: loading
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.check),
+            label: const Text('Nhận đơn'),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder(
       stream: widget.stream,
       builder: (context, s) => _guard(s, (orders) {
-        if (orders.isEmpty) {
-          return const EmptyView(
-            icon: Icons.inbox,
-            text: 'Chưa có đơn mới. Đơn sẽ tự hiện khi khách đặt.',
-          );
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          itemCount: orders.length,
-          itemBuilder: (context, i) {
-            final order = orders[i];
-            final loading = _accepting == order.id;
-            return ShopperOrderCard(
-              order: order,
-              action: FilledButton.icon(
-                onPressed: _accepting == null ? () => _accept(order) : null,
-                icon: loading
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check),
-                label: const Text('Nhận đơn'),
+        final pending =
+            orders.where((o) => o.status == OrderStatus.pending).toList();
+        // Đơn hủy mới nhất lên đầu.
+        final cancelled = orders
+            .where((o) => o.status == OrderStatus.cancelled)
+            .toList()
+            .reversed
+            .toList();
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<bool>(
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text('Đơn mới (${pending.length})'),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: Text('Đã hủy (${cancelled.length})'),
+                    ),
+                  ],
+                  selected: {_showCancelled},
+                  onSelectionChanged: (set) =>
+                      setState(() => _showCancelled = set.first),
+                ),
               ),
-            );
-          },
+            ),
+            Expanded(child: _list(_showCancelled ? cancelled : pending)),
+          ],
         );
       }),
     );
@@ -188,17 +236,11 @@ class _IncomeTab extends StatelessWidget {
 
   final List<GroceryOrder> orders;
 
-  bool _sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final now = DateTime.now();
-    final total = orders.fold(0, (sum, o) => sum + shippingFee(kmOf(o)));
-    final today = orders
-        .where((o) => _sameDay(o.createdAt, now))
-        .fold(0, (sum, o) => sum + shippingFee(kmOf(o)));
+    final total = orders.fold(0, (sum, o) => sum + feeOf(o));
+    final today = incomeOn(DateTime.now(), orders);
     final km = orders.fold(0.0, (sum, o) => sum + kmOf(o));
     final rated = orders.where((o) => o.rating != null).toList();
     final avg = rated.isEmpty
@@ -267,11 +309,11 @@ class _IncomeTab extends StatelessWidget {
                 leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
                 title: Text('${o.items.length} món · ${kmOf(o).toStringAsFixed(1)} km'),
                 subtitle: Text(
-                  '${dateText(o.createdAt)}'
+                  '${dateText(o.completedAt ?? o.createdAt)}'
                   '${o.rating != null ? '  ·  ${'★' * o.rating!}' : ''}',
                 ),
                 trailing: Text(
-                  '+${money(shippingFee(kmOf(o)))}',
+                  '+${money(feeOf(o))}',
                   style: const TextStyle(
                     color: Colors.green,
                     fontWeight: FontWeight.bold,

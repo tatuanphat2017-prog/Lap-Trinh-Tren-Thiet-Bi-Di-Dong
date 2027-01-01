@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../models/order.dart';
+import '../chat/chat_button.dart';
 import 'checkout_screen.dart';
 import 'order_format.dart';
 import 'order_service.dart';
 import 'rating_section.dart';
+import 'status_stepper.dart';
 
 /// Theo dõi một đơn, tự cập nhật khi người đi chợ đổi trạng thái.
 class OrderDetailScreen extends StatefulWidget {
@@ -93,29 +95,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           if (order == null) {
             return const Center(child: CircularProgressIndicator());
           }
-          final reached = _steps.indexOf(order.status);
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
               if (order.status == OrderStatus.cancelled)
-                const ListTile(
-                  leading: Icon(Icons.cancel),
-                  title: Text('Đơn đã hủy'),
+                ListTile(
+                  leading: const Icon(Icons.cancel),
+                  title: const Text('Đơn đã hủy'),
+                  subtitle: order.cancelReason.isEmpty
+                      ? null
+                      : Text('Người đi chợ hủy: ${order.cancelReason}'),
                 )
               else
-                for (var i = 0; i < _steps.length; i++)
-                  ListTile(
-                    dense: true,
-                    leading: Icon(
-                      i <= reached
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
-                      color: i <= reached
-                          ? Theme.of(context).colorScheme.primary
-                          : null,
-                    ),
-                    title: Text(statusText(_steps[i])),
-                  ),
+                StatusStepper(steps: _steps, current: order.status),
+              if (order.shopperId != null)
+                ChatButton(orderId: order.id, isShopper: false),
               const Divider(),
               for (final item in order.items)
                 ListTile(
@@ -124,8 +118,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   trailing: Text(money((item.price * item.quantity).round())),
                 ),
               ListTile(
-                title: const Text('Tổng cộng (COD)'),
+                title: const Text('Tiền hàng'),
                 trailing: Text(money(order.total)),
+              ),
+              ListTile(
+                title: const Text('Phí giao hàng'),
+                trailing: Text(money(order.shipFee ?? 0)),
+              ),
+              ListTile(
+                title: const Text('Tổng cộng (COD)'),
+                trailing: Text(money(order.payable)),
               ),
               ListTile(
                 leading: const Icon(Icons.place),

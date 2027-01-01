@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../models/order.dart';
+import '../orders/shipping_fee.dart';
 import 'fake_map.dart';
 
 /// Mọi thao tác đơn hàng phía Người đi chợ đi qua đây.
@@ -16,9 +17,12 @@ class ShopperService {
   static List<GroceryOrder> _parse(QuerySnapshot<Map<String, dynamic>> s) =>
       s.docs.map((d) => GroceryOrder.fromMap(d.id, d.data())).toList();
 
-  /// Đơn chưa ai nhận, cũ nhất lên đầu để ai đặt trước được phục vụ trước.
+  /// Đơn chưa ai nhận và đơn đã hủy, cũ nhất lên đầu.
   static Stream<List<GroceryOrder>> pendingOrders() => _orders
-      .where('status', isEqualTo: OrderStatus.pending.name)
+      .where('status', whereIn: [
+        OrderStatus.pending.name,
+        OrderStatus.cancelled.name,
+      ])
       .snapshots()
       .map((s) => _parse(s)..sort((a, b) => a.createdAt.compareTo(b.createdAt)));
 
@@ -75,26 +79,32 @@ class ShopperService {
   static Future<void> setStatus(String id, OrderStatus status) =>
       _orders.doc(id).update({'status': status.name});
 
-  /// Hoàn thành đơn và lưu quãng đường (giả lập) để tính thu nhập.
+  /// Hủy đơn đã nhận nhưng chưa giao xong. Đơn hủy không tính thu nhập.
+  static Future<void> cancel(String id, String reason) => _orders
+      .doc(id)
+      .update({'status': OrderStatus.cancelled.name, 'cancelReason': reason});
+
+  /// Hoàn thành đơn. Giờ hoàn thành lấy từ máy chủ để tính thu nhập.
   static Future<void> complete(GroceryOrder order) =>
       _orders.doc(order.id).update({
         'status': OrderStatus.done.name,
-        'distanceKm': kmOf(order),
+        'completedAt': FieldValue.serverTimestamp(),
       });
 }
 
-/// Số km của đơn: đã lưu thì dùng, chưa thì sinh ngẫu nhiên theo mã đơn.
+/// Số km của đơn. Đơn cũ chưa lưu km thì sinh theo mã đơn.
 double kmOf(GroceryOrder order) => order.distanceKm ?? demoDistanceKm(order.id);
 
-/// Bảng giá theo quãng đường:
-/// - Km thứ 1: 10.000 đ
-/// - Km thứ 2 đến 20: 5.000 đ/km
-/// - Từ km thứ 21: 3.500 đ/km
-/// Km lẻ làm tròn lên.
-int shippingFee(double? distanceKm) {
-  if (distanceKm == null || distanceKm <= 0) return 0;
-  final km = distanceKm.ceil();
-  final mid = (km - 1).clamp(0, 19);
-  final far = (km - 20).clamp(0, 1 << 30);
-  return 10000 + mid * 5000 + (far * 3500);
-}
+/// Thu nhập của một đơn = phí giao khách trả. Đơn cũ chưa có phí thì tính lại.
+int feeOf(GroceryOrder order) =>
+    order.shipFee ??
+    shippingFee(kmOf(order), at: order.createdAt, itemCount: order.items.length);
+
+/// Thu nhập trong ngày: chỉ đơn đã hoàn thành, xét theo ngày hoàn thành.
+int incomeOn(DateTime day, Iterable<GroceryOrder> orders) => orders.where((o) {
+      if (o.status != OrderStatus.done) return false;
+      final done = o.completedAt ?? o.createdAt;
+      return done.year == day.year &&
+          done.month == day.month &&
+          done.day == day.day;
+    }).fold(0, (total, o) => total + feeOf(o));

@@ -64,6 +64,9 @@ class GroceryOrder {
     required this.createdAt,
     this.shopperId,
     this.distanceKm,
+    this.shipFee,
+    this.completedAt,
+    this.cancelReason = '',
     this.status = OrderStatus.pending,
   });
 
@@ -84,8 +87,20 @@ class GroceryOrder {
   final String review;
   final int total;
 
-  /// Quãng đường giao (km), người đi chợ nhập khi hoàn thành để tính thu nhập.
+  /// Quãng đường giao (km), chốt lúc khách đặt đơn.
   final double? distanceKm;
+
+  /// Phí giao hàng khách trả, chốt lúc đặt đơn.
+  final int? shipFee;
+
+  /// Lúc giao xong. Thu nhập được tính theo ngày này.
+  final DateTime? completedAt;
+
+  /// Lý do người đi chợ hủy đơn. Khách tự hủy thì để trống.
+  final String cancelReason;
+
+  /// Số tiền khách trả khi nhận hàng: tiền hàng + phí giao.
+  int get payable => total + (shipFee ?? 0);
   final OrderStatus status;
   final DateTime createdAt;
 
@@ -104,6 +119,9 @@ class GroceryOrder {
         review: map['review'] as String? ?? '',
         total: (map['total'] as num? ?? 0).toInt(),
         distanceKm: (map['distanceKm'] as num?)?.toDouble(),
+        shipFee: (map['shippingFee'] as num?)?.toInt(),
+        completedAt: (map['completedAt'] as Timestamp?)?.toDate(),
+        cancelReason: map['cancelReason'] as String? ?? '',
         status: OrderStatus.values.byName(map['status'] as String? ?? 'pending'),
         createdAt:
             (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
@@ -120,6 +138,10 @@ class GroceryOrder {
         'review': review,
         'total': total,
         'distanceKm': distanceKm,
+        'shippingFee': shipFee,
+        'cancelReason': cancelReason,
+        'completedAt':
+            completedAt == null ? null : Timestamp.fromDate(completedAt!),
         'status': status.name,
         'createdAt': Timestamp.fromDate(createdAt),
       };

@@ -1,12 +1,14 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/order.dart';
+import '../chat/chat_button.dart';
 import '../orders/order_format.dart';
 import '../orders/order_service.dart';
+import '../orders/status_stepper.dart';
 import 'fake_map.dart';
 import 'shopper_service.dart';
-import 'shopper_widgets.dart';
 
 /// Người đi chợ xử lý một đơn đã nhận: tick món, chuyển trạng thái, hoàn thành.
 class ShopperOrderScreen extends StatefulWidget {
@@ -64,9 +66,9 @@ class _ShopperOrderScreenState extends State<ShopperOrderScreen> {
       final km = kmOf(order);
       final ok = await _confirm(
         'Hoàn thành đơn?',
-        'Nhớ thu của khách ${money(order.total)} (COD).\n\n'
+        'Nhớ thu của khách ${money(order.payable)} (COD).\n\n'
             'Quãng đường: ${km.toStringAsFixed(1)} km\n'
-            'Thu nhập: ${money(shippingFee(km))}',
+            'Thu nhập: ${money(feeOf(order))}',
         'Hoàn thành',
       );
       if (ok != true) return;
@@ -75,6 +77,44 @@ class _ShopperOrderScreenState extends State<ShopperOrderScreen> {
     }
 
     await _run(() => ShopperService.setStatus(order.id, next));
+  }
+
+  static const _cancelReasons = [
+    'Không liên lạc được với khách',
+    'Chợ hết hàng',
+    'Tôi có việc đột xuất',
+  ];
+
+  /// Bắt chọn lý do để khách biết vì sao đơn bị hủy.
+  Future<void> _cancel(GroceryOrder order) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Vì sao bạn hủy đơn?'),
+        children: [
+          for (final reason in _cancelReasons)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, reason),
+              child: Text(reason),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(
+              'Không hủy nữa',
+              style: TextStyle(color: Colors.grey),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (reason == null) return;
+    await _run(() async {
+      await ShopperService.cancel(order.id, reason);
+      messenger.showSnackBar(const SnackBar(content: Text('Đã hủy đơn.')));
+      navigator.pop();
+    });
   }
 
   Future<bool?> _confirm(String title, String body, String yes) =>
@@ -133,8 +173,10 @@ class _ShopperOrderScreenState extends State<ShopperOrderScreen> {
     final theme = Theme.of(context);
     final bought = order.items.where((e) => e.bought).length;
     final canTick = order.status == OrderStatus.shopping;
-    final reached = _steps.indexOf(order.status);
     final label = _actionLabel(order.status);
+    final cancelled = order.status == OrderStatus.cancelled;
+    // Đơn người khác nhận hoặc khách tự hủy thì không có khung chat của mình.
+    final isMine = order.shopperId == FirebaseAuth.instance.currentUser?.uid;
 
     return Column(
       children: [
@@ -142,56 +184,41 @@ class _ShopperOrderScreenState extends State<ShopperOrderScreen> {
           child: ListView(
             padding: const EdgeInsets.only(bottom: 16),
             children: [
-              // Thanh tiến trình
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < _steps.length; i++) ...[
-                      Expanded(
-                        child: Column(
-                          children: [
-                            CircleAvatar(
-                              radius: 14,
-                              backgroundColor: i <= reached
-                                  ? statusColor(_steps[i])
-                                  : Colors.grey.shade300,
-                              child: Icon(
-                                i < reached ? Icons.check : Icons.circle,
-                                size: i < reached ? 16 : 8,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              statusText(_steps[i]),
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
+              if (order.status == OrderStatus.cancelled)
+                ListTile(
+                  leading: const Icon(Icons.cancel, color: Colors.grey),
+                  title: const Text('Đơn đã hủy'),
+                  subtitle: order.cancelReason.isEmpty
+                      ? null
+                      : Text(order.cancelReason),
                 ),
+              // Thanh tiến trình
+              if (!cancelled) Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: StatusStepper(steps: _steps, current: order.status),
               ),
               const Divider(),
               // Bản đồ giả và thu nhập dự kiến
-              Padding(
+              if (!cancelled) Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: FakeRouteMap(orderId: order.id, distanceKm: kmOf(order)),
               ),
-              ListTile(
+              if (!cancelled) ListTile(
                 leading: const Icon(Icons.payments, color: Colors.green),
                 title: Text(order.status == OrderStatus.done
                     ? 'Đã nhận'
                     : 'Thu nhập dự kiến'),
                 subtitle: Text('${kmOf(order).toStringAsFixed(1)} km'),
                 trailing: Text(
-                  '+${money(shippingFee(kmOf(order)))}',
+                  '+${money(feeOf(order))}',
                   style: theme.textTheme.titleMedium
                       ?.copyWith(color: Colors.green, fontWeight: FontWeight.bold),
                 ),
+              ),
+              // Nhắn tin, ví dụ khi hết món cần hỏi khách.
+              if (isMine) Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: ChatButton(orderId: order.id, isShopper: true),
               ),
               // Khách hàng
               ListTile(
@@ -266,9 +293,17 @@ class _ShopperOrderScreenState extends State<ShopperOrderScreen> {
                   ),
                 ),
               ListTile(
-                title: const Text('Tiền hàng thu của khách (COD)'),
+                title: const Text('Tiền hàng'),
+                trailing: Text(money(order.total)),
+              ),
+              ListTile(
+                title: const Text('Phí giao hàng'),
+                trailing: Text(money(order.shipFee ?? 0)),
+              ),
+              ListTile(
+                title: Text(cancelled ? 'Tổng đơn' : 'Thu của khách (COD)'),
                 trailing: Text(
-                  money(order.total),
+                  money(order.payable),
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -284,20 +319,31 @@ class _ShopperOrderScreenState extends State<ShopperOrderScreen> {
         if (label != null)
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton.icon(
-                  onPressed: _busy ? null : () => _next(order),
-                  icon: _busy
-                      ? const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(_actionIcon(order.status)),
-                  label: Text(label),
-                ),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton.icon(
+                      onPressed: _busy ? null : () => _next(order),
+                      icon: _busy
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(_actionIcon(order.status)),
+                      label: Text(label),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _busy ? null : () => _cancel(order),
+                    child: const Text(
+                      'Hủy đơn',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

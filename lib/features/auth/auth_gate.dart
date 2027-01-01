@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/app_user.dart';
+import '../notifications/app_notifier.dart';
 import '../products/home_screen.dart';
 import '../shopper/shopper_screen.dart';
 import 'auth_service.dart';
@@ -71,7 +72,8 @@ class _ProfileGateState extends State<_ProfileGate> {
         final doc = snapshot.data;
         final data = doc?.data();
         if (data != null) {
-          return _RoleShell(user: AppUser.fromMap(widget.uid, data));
+          final user = AppUser.fromMap(widget.uid, data);
+          return AppNotifier(user: user, child: _RoleShell(user: user));
         }
         // Chưa có câu trả lời từ máy chủ thì chưa kết luận là thiếu hồ sơ.
         if (doc == null || doc.metadata.isFromCache) return const _Loading();
