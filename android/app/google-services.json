@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "526348615196",
+    "project_id": "di-cho-ho-7b5b9",
+    "storage_bucket": "di-cho-ho-7b5b9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:526348615196:android:25242b2d5d5d74c9aae9d9",
+        "android_client_info": {
+          "package_name": "com.example.di_cho_ho"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDi55AO1bQLuJZQBH1c_x5dO6cYnPpd4x8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

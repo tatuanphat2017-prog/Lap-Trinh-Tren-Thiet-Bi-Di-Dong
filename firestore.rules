@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // Mỗi người chỉ xem và sửa hồ sơ của mình, không đổi được vai trò.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role in ['customer', 'shopper'];
+      allow update: if signedIn() && request.auth.uid == uid
+        && changedOnly(['name', 'phone', 'gender', 'address']);
+    }
+
+    // Sản phẩm: ai đăng nhập cũng xem được, chỉ thêm sửa trên Firebase Console.
+    match /products/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /orders/{id} {
+      allow read: if signedIn() && (
+        resource.data.customerId == request.auth.uid
+        || resource.data.shopperId == request.auth.uid
+        // Người đi chợ xem đơn đang chờ và đơn đã hủy.
+        || (resource.data.status in ['pending', 'cancelled']
+          && myRole() == 'shopper'));
+
+      // Khách tạo đơn của chính mình.
+      allow create: if signedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.shopperId == null
+        // Khách bắt buộc trả phí giao hàng.
+        && request.resource.data.shippingFee is int
+        && request.resource.data.shippingFee >= 10000;
+
+      allow update: if signedIn() && (
+        // Người đi chợ nhận đơn chưa có ai nhận.
+        (resource.data.status == 'pending'
+          && myRole() == 'shopper'
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.shopperId == request.auth.uid
+          && changedOnly(['status', 'shopperId']))
+        // Người đã nhận cập nhật tiến độ, tick món hoặc hủy. Không được sửa phí giao.
+        || (resource.data.shopperId == request.auth.uid
+          && resource.data.status in ['accepted', 'shopping', 'delivering']
+          && ((request.resource.data.status in ['accepted', 'shopping', 'delivering']
+              && changedOnly(['status', 'items']))
+            // Hoàn thành đơn phải ghi giờ của máy chủ.
+            || (request.resource.data.status == 'done'
+              && request.resource.data.completedAt == request.time
+              && changedOnly(['status', 'completedAt']))
+            // Hủy đơn phải ghi lý do.
+            || (request.resource.data.status == 'cancelled'
+              && request.resource.data.cancelReason is string
+              && request.resource.data.cancelReason.size() > 0
+              && request.resource.data.cancelReason.size() <= 200
+              && changedOnly(['status', 'cancelReason']))))
+        // Khách hủy đơn khi chưa ai nhận.
+        || (resource.data.customerId == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'cancelled'
+          && changedOnly(['status']))
+        // Khách đánh giá đơn đã hoàn thành.
+        || (resource.data.customerId == request.auth.uid
+          && resource.data.status == 'done'
+          && changedOnly(['rating', 'review'])
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1
+          && request.resource.data.rating <= 5));
+
+      // Nhắn tin: chỉ khách và người đi chợ của đơn này.
+      match /messages/{messageId} {
+        function order() {
+          return get(/databases/$(database)/documents/orders/$(id)).data;
+        }
+        function inOrder() {
+          return signedIn() && (order().customerId == request.auth.uid
+            || order().shopperId == request.auth.uid);
+        }
+
+        allow read: if inOrder();
+        // Chỉ gửi được khi đơn đang được xử lý.
+        allow create: if inOrder()
+          && order().status in ['accepted', 'shopping', 'delivering']
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.createdAt == request.time;
+      }
+    }
+  }
+}
