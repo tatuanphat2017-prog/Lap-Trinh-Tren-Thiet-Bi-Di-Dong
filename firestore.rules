@@ -48,11 +48,16 @@ service cloud.firestore {
           && request.resource.data.status == 'accepted'
           && request.resource.data.shopperId == request.auth.uid
           && changedOnly(['status', 'shopperId']))
-        // Người đã nhận cập nhật tiến độ và tick món.
+        // Người đã nhận cập nhật tiến độ, tick món và nhập quãng đường.
         || (resource.data.shopperId == request.auth.uid
           && resource.data.status in ['accepted', 'shopping', 'delivering']
           && request.resource.data.status in ['accepted', 'shopping', 'delivering', 'done']
-          && changedOnly(['status', 'items']))
+          && changedOnly(['status', 'items', 'distanceKm'])
+          && (!('distanceKm' in request.resource.data)
+            || request.resource.data.distanceKm == null
+            || (request.resource.data.distanceKm is number
+              && request.resource.data.distanceKm > 0
+              && request.resource.data.distanceKm <= 200)))
         // Khách hủy đơn khi chưa ai nhận.
         || (resource.data.customerId == request.auth.uid
           && resource.data.status == 'pending'

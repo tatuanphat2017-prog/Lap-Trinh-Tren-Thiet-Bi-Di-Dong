@@ -63,6 +63,7 @@ class GroceryOrder {
     required this.total,
     required this.createdAt,
     this.shopperId,
+    this.distanceKm,
     this.status = OrderStatus.pending,
   });
 
@@ -82,6 +83,9 @@ class GroceryOrder {
   final int? rating;
   final String review;
   final int total;
+
+  /// Quãng đường giao (km), người đi chợ nhập khi hoàn thành để tính thu nhập.
+  final double? distanceKm;
   final OrderStatus status;
   final DateTime createdAt;
 
@@ -99,6 +103,7 @@ class GroceryOrder {
         rating: (map['rating'] as num?)?.toInt(),
         review: map['review'] as String? ?? '',
         total: (map['total'] as num? ?? 0).toInt(),
+        distanceKm: (map['distanceKm'] as num?)?.toDouble(),
         status: OrderStatus.values.byName(map['status'] as String? ?? 'pending'),
         createdAt:
             (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
@@ -114,6 +119,7 @@ class GroceryOrder {
         'rating': rating,
         'review': review,
         'total': total,
+        'distanceKm': distanceKm,
         'status': status.name,
         'createdAt': Timestamp.fromDate(createdAt),
       };
