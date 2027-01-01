@@ -36,11 +36,12 @@ class _OrderListScreenState extends State<OrderListScreen> {
     ),
   ];
 
-  static const _tabs = ['Đang xử lý', 'Đã giao', 'Đã hủy'];
+  static const _tabs = ['Đang xử lý', 'Đang giao', 'Đã giao', 'Đã hủy'];
 
   static int _tabOf(OrderStatus status) => switch (status) {
-        OrderStatus.done => 1,
-        OrderStatus.cancelled => 2,
+        OrderStatus.delivering => 1,
+        OrderStatus.done => 2,
+        OrderStatus.cancelled => 3,
         _ => 0,
       };
 
@@ -56,7 +57,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
         final order = orders[i];
         final stars = order.rating == null ? '' : ' · ${order.rating}★';
         return ListTile(
-          title: Text('${order.items.length} món · ${money(order.total)}'),
+          title: Text('${order.items.length} món · ${money(order.payable)}'),
           subtitle: Text('${dateText(order.createdAt)}$stars'),
           trailing: Text(statusText(order.status)),
           onTap: () => Navigator.push(

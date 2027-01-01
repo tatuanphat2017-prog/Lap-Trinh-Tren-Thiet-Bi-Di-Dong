@@ -3,8 +3,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/order.dart';
+import '../shopper/fake_map.dart';
 import 'order_format.dart';
 import 'order_service.dart';
+import 'shipping_fee.dart';
 
 /// Xác nhận đơn. Giỏ hàng mở màn hình này bằng danh sách món đã chọn.
 /// Đặt xong thì màn hình đóng và trả về `true`.
@@ -32,6 +34,58 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   late final _note = TextEditingController(text: widget.initialNote);
   final _phone = TextEditingController();
   bool _busy = false;
+
+  // Chốt giờ lúc mở màn hình để phí khách thấy đúng bằng phí khách trả.
+  final _openedAt = DateTime.now();
+
+  /// Km giả lập theo địa chỉ; chưa nhập đủ địa chỉ thì chưa tính được.
+  double? get _km {
+    final address = _address.text.trim().toLowerCase();
+    return address.length < 5 ? null : demoDistanceKm(address);
+  }
+
+  int? get _fee {
+    final km = _km;
+    return km == null
+        ? null
+        : shippingFee(km, at: _openedAt, itemCount: widget.items.length);
+  }
+
+  /// Tiền hàng, phí giao và tổng, tự cập nhật khi khách gõ địa chỉ.
+  Widget _summary(BuildContext context) {
+    final goods = OrderService.totalOf(widget.items);
+    final fee = _fee;
+    final extra = itemSurcharge(widget.items.length);
+    return Column(
+      children: [
+        ListTile(
+          dense: true,
+          title: const Text('Tiền hàng'),
+          trailing: Text(money(goods)),
+        ),
+        ListTile(
+          dense: true,
+          title: const Text('Phí giao hàng'),
+          subtitle: Text(
+            fee == null
+                ? 'Nhập địa chỉ để tính phí'
+                : '${_km!.toStringAsFixed(1)} km · '
+                    '${DayPart.of(_openedAt).label}'
+                    '${extra > 0 ? ' · phụ thu nhiều món ${money(extra)}' : ''}',
+          ),
+          trailing: Text(fee == null ? '-' : money(fee)),
+        ),
+        ListTile(
+          title: const Text('Tổng cộng'),
+          subtitle: const Text('Thanh toán khi nhận hàng (COD)'),
+          trailing: Text(
+            money(goods + (fee ?? 0)),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   void initState() {
@@ -75,6 +129,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         address: _address.text.trim(),
         phone: _phone.text.trim(),
         note: _note.text.trim(),
+        distanceKm: _km!,
+        shipFee: _fee!,
+        createdAt: _openedAt,
       );
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
@@ -106,13 +163,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   trailing: Text(money((item.price * item.quantity).round())),
                 ),
               const Divider(),
-              ListTile(
-                title: const Text('Tổng cộng'),
-                subtitle: const Text('Thanh toán khi nhận hàng (COD)'),
-                trailing: Text(
-                  money(OrderService.totalOf(widget.items)),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+              ValueListenableBuilder(
+                valueListenable: _address,
+                builder: (context, _, _) => _summary(context),
               ),
               TextFormField(
                 controller: _address,

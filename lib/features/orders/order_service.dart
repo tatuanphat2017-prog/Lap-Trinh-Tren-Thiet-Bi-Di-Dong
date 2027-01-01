@@ -19,6 +19,9 @@ class OrderService {
     required String address,
     required String phone,
     String note = '',
+    required double distanceKm,
+    required int shipFee,
+    required DateTime createdAt,
   }) async {
     final doc = _orders.doc();
     final order = GroceryOrder(
@@ -29,7 +32,9 @@ class OrderService {
       phone: phone,
       note: note,
       total: totalOf(items),
-      createdAt: DateTime.now(),
+      distanceKm: distanceKm,
+      shipFee: shipFee,
+      createdAt: createdAt,
     );
     await doc.set(order.toMap());
   }
